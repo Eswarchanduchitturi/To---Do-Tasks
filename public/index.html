@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html ng-app="todoApp">
+<head>
+<meta charset="UTF-8">
+<title>TO-DO Tasks</title>
+
+
+<!-- AngularJS -->
+<script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.8.2/angular.min.js"></script>
+<!-- Bootstrap Icons -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<!-- Sortable.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+
+<style>
+body { margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background: linear-gradient(135deg,#f0f5f9,#e0e5ec);}
+* { box-sizing:border-box; cursor:default; }
+
+/* Layout */
+.app-shell { display:grid; grid-template-columns:180px 1fr 350px; height:100vh; gap:10px; padding:10px; overflow:hidden; }
+.sidebar { background: rgba(255,255,255,0.3); backdrop-filter: blur(14px); padding:15px; display:flex; flex-direction:column; gap:12px; border-radius:20px; overflow-y:auto; }
+.sidebar::-webkit-scrollbar { width:8px; }
+.sidebar::-webkit-scrollbar-thumb { background:#888; border-radius:4px; }
+.sidebar::-webkit-scrollbar-track { background: rgba(0,0,0,0.05); }
+.sidebar h2 { font-size:1.2rem; font-weight:700; color:#111; }
+.sidebar button { display:flex; align-items:center; gap:6px; background:none; border:none; padding:10px; border-radius:12px; font-weight:500; cursor:pointer; transition:0.3s; }
+.sidebar button:hover { background:#111; color:white; transform:scale(1.05); }
+
+/* Streak badge */
+.streak-badge { display:flex; align-items:center; gap:5px; font-weight:700; font-size:0.9rem; background:#cdcfcda2; color:rgb(3, 1, 1); padding:4px 8px; border-radius:12px; }
+.streak-badge i { font-size:1rem; }
+
+
+/* Recent tasks history */
+.recent-history { margin-top:10px; max-height:200px; overflow-y:auto; display:flex; flex-direction:column; gap:5px; }
+.recent-history::-webkit-scrollbar { width:6px; }
+.recent-history::-webkit-scrollbar-thumb { background:#888; border-radius:4px; }
+.recent-history::-webkit-scrollbar-track { background: rgba(0,0,0,0.05); }
+.recent-history-item { font-size:0.85rem; color:#111; background: rgba(255,255,255,0.6); padding:6px 8px; border-radius:8px; }
+
+/* Main Panel */
+.main { padding:25px; overflow-y:auto; display:flex; flex-direction:column; gap:20px; backdrop-filter: blur(12px); background:rgba(255,255,255,0.3); border-radius:20px; }
+.main h1 { font-size:2rem; font-weight:700; color:#111; margin-bottom:20px;}
+
+
+/* Task Form */
+.task-form { display:flex; gap:10px; justify-content:space-between; align-items:center; }
+.task-form input, .task-form select { flex:1; padding:12px; border-radius:16px; border:1px solid #ccc; transition:0.3s; }
+.task-form input:focus, .task-form select:focus { border-color:#111; outline:none; }
+.add-btn { background:#111; color:white; border:none; width:40px; height:40px; border-radius:50%; font-size:1.2rem; cursor:pointer; transition:0.3s; }
+
+/* Task Card */
+.task, .subtask-card { padding:15px; margin-bottom:15px;border-radius:20px; background: linear-gradient(135deg,#fff,#f0f0f0); box-shadow:0 6px 18px rgba(0,0,0,0.08); display:flex; flex-direction:column; gap:7px; position:relative; }
+.task.completed, .subtask-card.completed { opacity:0.6; text-decoration:line-through; background: linear-gradient(135deg,#d3ffd3,#b0f0b0); }
+
+/* Task ID & Date Badge */
+.task-id { position:absolute; top:10px; left:10px; background:#908d8d35; color:rgb(0, 0, 0); font-size:0.8rem; font-weight:700; padding:4px 8px; border-radius:12px; }
+.task-date { position:absolute; top:10px; right:10px; background:white; color:#111; font-size:0.75rem; font-weight:500; padding:3px 6px; border-radius:10px; }
+
+/* Task Header */
+.task-header, .subtask-header { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:20px; }
+.task-title { display:flex; align-items:center; gap:10px; font-weight:600; font-size:1.1rem; }
+.badge { padding:6px 14px; border-radius:14px; font-weight:600; transition:0.3s; }
+.badge.High { background:#fb142b; color:white; }
+.badge.Medium { background:#ffdb4b; color:black; }
+.badge.Low { background:#1a25f8; color:white; }
+
+/* CRUD Buttons Horizontal */
+.crud-buttons { display:flex; gap:8px; margin-top:5px; }
+.crud-buttons button { width:36px; height:36px; display:flex; justify-content:center; align-items:center; border-radius:50%; border:none; cursor:pointer; background:#fff; color:#000; font-size:1rem; transition:0.3s; }
+.crud-buttons button:hover { background:#716e6efd;border: #000; }
+
+/* Subtasks Thread */
+.subtasks { margin-left:20px; display:flex; flex-direction:column; gap:8px; }
+
+/* Subtask Input */
+.subtask-input { display:flex; gap:5px; margin-top:5px; }
+.subtask-input input { flex:1; padding:6px; border-radius:12px; border:1px solid #ccc; }
+.subtask-input button { width:36px; height:36px; border-radius:50%; border:none; background:#111; color:white; cursor:pointer; }
+.subtask-input button:hover { background:#333; }
+
+/* Right Panel */
+.ai-panel { background: rgba(255,255,255,0.3); backdrop-filter: blur(4px); padding:15px; border-radius:22px; display:flex; flex-direction:column; gap:15px; box-shadow:0 10px 25px rgba(0,0,0,0.1); overflow-y:auto; max-height:95vh; }
+.ai-panel::-webkit-scrollbar { width:8px; }
+.ai-panel::-webkit-scrollbar-thumb { background:#888; border-radius:4px; }
+.ai-panel::-webkit-scrollbar-track { background: rgba(0,0,0,0.05); }
+.ai-panel button { padding:8px 12px; border-radius:12px; border:none; background:#fff; color:#111; cursor:pointer; font-weight:600; font-size:0.9rem; transition:0.3s; }
+.ai-panel button:hover { background:#ddd; }
+.ai-panel pre { background:rgba(0,0,0,0.03); border-radius:14px; padding:12px; min-height:100px; font-family:monospace; overflow-x:auto; }
+
+/* Stats */
+.stats-panel { background: rgba(255,255,255,0.3); backdrop-filter: blur(14px); padding:15px; border-radius:22px; box-shadow:0 10px 25px rgba(0,0,0,0.1); }
+canvas { width:100% !important; height:250px !important; }
+</style>
+</head>
+
+<body ng-controller="todoController">
+
+<div class="app-shell">
+
+<!-- Sidebar -->
+<aside class="sidebar">
+  <h2>Categories</h2>
+  <button ng-click="filter='All'"><i class="bi bi-list-task"></i> All Tasks</button>
+  <button ng-click="filter='Work'"><i class="bi bi-briefcase"></i> Work</button>
+  <button ng-click="filter='Personal'"><i class="bi bi-person"></i> Personal</button>
+  <button ng-click="filter='Urgent'"><i class="bi bi-exclamation-triangle"></i> Urgent</button>
+
+  <h2>Task Streak</h2>
+  <div class="streak-badge"><i class="bi bi-fire-fill"></i> {{calculateStreak()}} days</div>
+  
+
+  <h2>Recent History</h2>
+  <div class="recent-history">
+    <div class="recent-history-item" ng-repeat="t in todos | orderBy:'-_id' | limitTo:5">{{t.title}}</div>
+  </div>
+</aside>
+
+<!-- Main Panel -->
+<main class="main">
+<h1>TO-DO Tasks</h1>
+
+<!-- Task Form -->
+<div class="task-form">
+  <input type="text" ng-model="newTodo.title" placeholder="Task Title">
+  <input type="date" ng-model="newTodo.dueDate">
+  <select ng-model="newTodo.priority">
+    <option>High</option>
+    <option selected>Medium</option>
+    <option>Low</option>
+  </select>
+  <select ng-model="newTodo.category">
+    <option>Work</option>
+    <option>Personal</option>
+    <option>Urgent</option>
+  </select>
+  <button class="add-btn" ng-click="addTodo()"><i class="bi bi-plus-lg"></i></button>
+</div>
+
+<!-- Task List -->
+<div class="task-list" id="todo-list">
+  <div class="task" ng-class="{'completed':todo.completed}" ng-repeat="todo in todos | filter:todoFilter() track by todo._id">
+    <div class="task-id">#{{todo._id}}</div>
+    <div class="task-date">{{todo.date}}</div>
+
+    <div class="task-header">
+      <div class="task-title">
+        <i class="bi" ng-class="todo.completed?'bi-check-circle-fill text-success':'bi-circle text-secondary'"></i>
+        <span>{{todo.title}}</span>
+      </div>
+      <span class="badge {{todo.priority}}">{{todo.priority}}</span>
+    </div>
+
+    <!-- Horizontal CRUD -->
+    <div class="crud-buttons">
+      <button ng-click="toggleTodo(todo)"><i class="bi bi-check-lg"></i></button>
+      <button ng-click="editTodo(todo)"><i class="bi bi-pencil"></i></button>
+      <button ng-click="deleteTodo(todo)"><i class="bi bi-trash"></i></button>
+    </div>
+
+    <!-- Subtasks -->
+    <div class="subtasks">
+      <div ng-repeat="sub in todo.subtasks track by sub._id">
+        <subtask-card sub="sub" parent="todo"></subtask-card>
+      </div>
+
+      <div class="subtask-input">
+        <input type="text" ng-model="todo.newSubtask" placeholder="New Subtask">
+        <button ng-click="addSubtask(todo)"><i class="bi bi-plus-lg"></i></button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+</main>
+
+<!-- Right Panel -->
+<aside class="ai-panel">
+  <h5>AI Assistant</h5>
+  <button ng-click="aiSuggest()">Smart Priorities</button>
+  <button ng-click="aiSummarize()">Summarize Tasks</button>
+  <button ng-click="aiCategoryInsights()">Category Insights</button>
+  <button ng-click="aiMotivation()">Motivational Tips</button>
+  <pre>{{aiTyping}}</pre>
+
+  <div class="stats-panel">
+    <h5>Task Stats</h5>
+    <canvas id="priorityPie"></canvas>
+  </div>
+</aside>
+
+</div>
+
+<script>
+angular.module("todoApp", [])
+.controller("todoController", function($scope,$timeout){
+  $scope.todos=[]; 
+  $scope.newTodo={priority:'Medium',category:'Work'}; 
+  $scope.filter='All'; 
+  $scope.aiTyping='';
+
+  const saveLocal=()=>localStorage.setItem('todos',JSON.stringify($scope.todos));
+  $scope.saveLocal=saveLocal;
+  const loadLocal=()=>{
+    const s=localStorage.getItem('todos'); 
+    if(s) $scope.todos=JSON.parse(s);
+  }
+  loadLocal();
+
+  // Task CRUD
+  $scope.addTodo=()=>{
+    if(!$scope.newTodo.title) return;
+    const t=angular.copy($scope.newTodo);
+    t._id=Date.now(); 
+    t.completed=false; 
+    t.subtasks=[]; 
+    t.newSubtask=''; 
+    t.date=new Date().toLocaleDateString(); // add creation date
+    $scope.todos.unshift(t); 
+    saveLocal(); 
+    $scope.newTodo={priority:'Medium',category:'Work'}; 
+    updateChart();
+  };
+  $scope.toggleTodo=t=>{t.completed=!t.completed; saveLocal(); updateChart();};
+  $scope.deleteTodo=t=>{$scope.todos=$scope.todos.filter(x=>x._id!==t._id); saveLocal(); updateChart();};
+  $scope.editTodo=t=>{let n=prompt("Edit Title",t.title); if(n) t.title=n; let p=prompt("Edit Priority (High/Medium/Low)",t.priority); if(['High','Medium','Low'].includes(p)) t.priority=p; let c=prompt("Edit Category (Work/Personal/Urgent)",t.category); if(c) t.category=c; saveLocal(); updateChart();};
+
+  // Subtask functions
+  $scope.addSubtask=t=>{ if(!t.newSubtask || t.newSubtask.trim()==='') return; t.subtasks.push({_id:Date.now(), title:t.newSubtask, completed:false, subtasks:[], newSubtask:''}); t.newSubtask=''; saveLocal(); };
+  $scope.editSubtask=(parent, sub)=>{ const n=prompt("Edit Subtask", sub.title); if(n) sub.title=n; saveLocal(); };
+  $scope.deleteSubtask=(parent, sub)=>{ parent.subtasks = parent.subtasks.filter(s=>s._id!==sub._id); saveLocal(); };
+
+  $scope.todoFilter=()=>todo=> $scope.filter==='All'||todo.category===$scope.filter;
+
+  $scope.calculateStreak=()=>{
+    const completedDates=$scope.todos.filter(t=>t.completed && t.dueDate).map(t=>new Date(t.dueDate).toDateString()).sort();
+    let streak=0, today=new Date().toDateString();
+    for(let i=0;i<completedDates.length;i++){
+      if(completedDates[i]===today || completedDates[i]===new Date(new Date().setDate(new Date().getDate()-streak)).toDateString()) streak++; else break;
+    }
+    return streak;
+  };
+
+  // AI Simulation
+  $scope.simulateTyping=text=>{ $scope.aiTyping=''; let i=0; const interval=setInterval(()=>{if(i<text.length){$scope.aiTyping+=text[i];i++;$scope.$apply();}else clearInterval(interval);},25);};
+  $scope.aiSuggest=()=>{if($scope.todos.length===0){$scope.simulateTyping("No tasks to analyze.");return;} $scope.simulateTyping("Analyzing tasks..."); $timeout(()=>{let high=$scope.todos.filter(t=>t.priority==='High').length, medium=$scope.todos.filter(t=>t.priority==='Medium').length, low=$scope.todos.filter(t=>t.priority==='Low').length; $scope.simulateTyping(`High: ${high}\nMedium: ${medium}\nLow: ${low}\nFocus on high priority tasks first!`);},1000);};
+  $scope.aiSummarize=()=>{if($scope.todos.length===0){$scope.simulateTyping("No tasks to summarize."); return;} $scope.simulateTyping("Summarizing tasks..."); $timeout(()=>{const c=$scope.todos.filter(t=>t.completed).length,p=$scope.todos.length-c; $scope.simulateTyping(`Completed: ${c}\nPending: ${p}`);},1000);};
+  $scope.aiCategoryInsights=()=>{const w=$scope.todos.filter(t=>t.category==='Work').length,p=$scope.todos.filter(t=>t.category==='Personal').length,u=$scope.todos.filter(t=>t.category==='Urgent').length; $scope.simulateTyping(`Category Distribution:\nWork: ${w}\nPersonal: ${p}\nUrgent: ${u}`);};
+  $scope.aiMotivation=()=>{$scope.simulateTyping("Keep going! Complete at least 3 tasks today to stay productive.");};
+
+  // Chart
+  let chart;
+  function updateChart(){
+    const data=[0,0,0]; $scope.todos.forEach(t=>{if(t.priority==='High') data[0]++; else if(t.priority==='Medium') data[1]++; else data[2]++;});
+    const ctx=document.getElementById('priorityPie'); if(chart) chart.destroy();
+    chart=new Chart(ctx,{type:'pie', data:{labels:['High','Medium','Low'], datasets:[{data:data, backgroundColor:['#ff4b5c','#ffcc00','#5ac8fa']}]}, options:{responsive:true}});
+  }
+  $timeout(updateChart,200);
+
+  // Drag & Drop
+  $timeout(()=>{new Sortable(document.getElementById('todo-list'),{animation:200,onEnd:()=>saveLocal()});},500);
+
+});
+
+// Recursive subtask directive
+angular.module("todoApp").directive('subtaskCard', function(){
+  return {
+    restrict:'E',
+    scope:{sub:'=', parent:'='},
+    template:`
+      <div class="subtask-card" ng-class="{'completed':sub.completed}">
+        <div class="subtask-header">
+          <span><input type="checkbox" ng-model="sub.completed" ng-change="saveLocal()"> {{sub.title}}</span>
+          <div class="crud-buttons">
+            <button ng-click="editSubtask(parent, sub)"><i class="bi bi-pencil"></i></button>
+            <button ng-click="deleteSubtask(parent, sub)"><i class="bi bi-trash"></i></button>
+          </div>
+        </div>
+        <div class="subtasks" ng-if="sub.subtasks.length">
+          <subtask-card ng-repeat="s in sub.subtasks track by s._id" sub="s" parent="sub"></subtask-card>
+        </div>
+        <div class="subtask-input">
+          <input type="text" ng-model="sub.newSubtask" placeholder="Add sub-subtask">
+          <button ng-click="addSubtask(sub)"><i class="bi bi-plus-lg"></i></button>
+        </div>
+      </div>
+    `,
+    link:function(scope){
+      scope.saveLocal = function(){scope.$parent.saveLocal();};
+      scope.addSubtask = function(parent){
+        if(!parent.newSubtask || parent.newSubtask.trim()==='') return;
+        parent.subtasks.push({_id:Date.now(), title:parent.newSubtask, completed:false, subtasks:[], newSubtask:''});
+        parent.newSubtask='';
+        scope.saveLocal();
+      };
+      scope.editSubtask = function(parent, sub){ const n=prompt("Edit Subtask", sub.title); if(n) sub.title=n; scope.saveLocal(); };
+      scope.deleteSubtask = function(parent, sub){ parent.subtasks = parent.subtasks.filter(s=>s._id!==sub._id); scope.saveLocal(); };
+    }
+  };
+});
+</script>
+
+</body>
+</html>
